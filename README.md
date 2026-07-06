@@ -59,29 +59,86 @@ titles with similar anti-cheat/bootstrap setups.
 
 ## Setup
 
+### Before you start
+
+- Make sure the Epic game you want to set up is fully **downloaded and installed**
+  (not just added to your library).
+- Have about 5 minutes free — at one point the wizard briefly launches the actual
+  game and asks you to play until you reach a menu, so it can figure out which
+  process is the real game.
+- You'll be going back and forth between two windows: the black wizard window, and
+  the game itself. The wizard's window is titled **"Epic Games -> Steam Setup
+  Wizard"** in your taskbar — look for that when it's time to switch back.
+
+### Steps
+
 1. Click the green **Code** button near the top of this page → **Download ZIP** (or
    grab the zip from the [Releases page](../../releases) for a fixed, tested version).
-2. Extract it anywhere, e.g. your Desktop.
-3. Double-click **`Run-Setup.bat`** (not the `.ps1` file directly — double-clicking a
-   `.ps1` just opens it as text in Windows; the `.bat` file runs it properly and
-   keeps the window open so you can read everything, including any errors).
+2. Right-click the downloaded zip → **Extract All...** → pick a folder you won't
+   delete later (e.g. your Desktop).
+3. Open that extracted folder and double-click **`Run-Setup.bat`**.
+   - **Do not** double-click `Setup-EpicGameForSteam.ps1` directly — Windows just
+     opens `.ps1` files as text by default instead of running them. `Run-Setup.bat`
+     is the one that actually starts the wizard.
    - If Windows shows a blue "Windows protected your PC" warning, click **More
-     info** → **Run anyway** — this is normal for any script downloaded from the
-     internet that isn't signed with a paid certificate. You do **not** need to
-     change any Windows settings beyond this.
-4. Follow the on-screen prompts:
-   - Pick which installed Epic game to set up from the numbered list.
-   - It'll open Epic Games Launcher if it isn't already running — make sure you're
-     logged in, then press Enter.
-   - It launches the game for you and asks you to press Enter once you're at the
-     title screen / main menu (**don't close the game yet**).
-   - It shows a list of new processes that appeared, with the most likely "real
-     game" one listed first — usually you can just press Enter to accept `[1]`.
-   - It downloads OSOL and writes the config automatically.
-5. At the end it prints a folder path — in Steam, click **Add a Non-Steam Game**,
-   browse to the `OriginSteamOverlayLauncher.exe` inside that folder, and rename the
-   shortcut to your game's name.
-6. Launch it from Steam, Big Picture, or Steam Link.
+     info** → **Run anyway**. This is normal and expected for any script downloaded
+     from the internet that isn't signed with an expensive code-signing
+     certificate — it does not mean anything is wrong. You do not need to change
+     any Windows security settings.
+4. A black window titled "Epic Games -> Steam Setup Wizard" opens and walks you
+   through 6 numbered steps on-screen:
+   1. **Pick your game** — type the number next to it in the list, press Enter.
+   2. **Epic Games Launcher** — if it's not already open, the wizard opens it for
+      you. Wait until you can see your game library, then press Enter in the
+      wizard window (not in Epic Games Launcher).
+   3. **Identifying the real game process** — the wizard tells you it's about to
+      launch the game. Press Enter, then just play normally until you reach a
+      main menu or loading screen. Then **switch back to the wizard window** and
+      press any key — the game keeps running, you don't need to close it.
+   4. **Picking the right process** — the wizard shows a short numbered list of
+      candidates; the correct one is almost always `[1]` and already marked "still
+      running now", so you can usually just press Enter.
+   5. **Installing OSOL** — happens automatically, no input needed.
+   6. **Final step** — the wizard prints a boxed set of instructions with a folder
+      path. This is the one manual step left.
+5. Following that final on-screen box: in Steam, click **Add a Non-Steam Game**,
+   browse to the `OriginSteamOverlayLauncher.exe` path it showed you, and rename the
+   new shortcut to your game's name.
+6. Launch it from Steam, Big Picture, or Steam Link like any other game.
+
+### What the wizard's console output looks like
+
+For reference, here's roughly what step 3 (the important one) looks like on screen —
+so you know you're on track:
+
+```
+=== Step 3 of 6: Identifying the real game process ===
+
+Here's what's about to happen:
+  1. This window will remember everything currently running on your PC.
+  2. Hell Let Loose will then launch automatically -- a new window/game will pop up.
+  3. Play until you reach the main menu or a loading screen (a minute or two is fine).
+  4. Switch back to THIS window (look for 'Epic Games -> Steam Setup Wizard' in your
+     taskbar) and press Enter here -- not in the game -- to continue.
+  You do NOT need to close the game -- just leave it running and come back here.
+
+Press Enter when you're ready to begin (this launches the game): _
+```
+
+...and once you've come back and pressed a key to stop watching:
+
+```
+New processes that appeared since the game launched (most likely the real
+game is listed first):
+
+  [1] HLLEpicGamesStore-Win64-Shipping.exe  -  still running now, alive for about 47 seconds
+  [2] Launch_HLL.exe  -  already exited, alive for about 9 seconds
+
+Pick the one that's actually the game you were just playing -- usually the top
+one marked 'still running now'. If unsure, just press Enter to accept [1].
+
+Which number is the real game? [1]: _
+```
 
 ## How the process-detection step works
 
@@ -103,18 +160,65 @@ top of the list — which is exactly what you want OSOL to monitor instead of th
 
 ## Troubleshooting
 
-- **Wrong process picked / OSOL says the game "exited" immediately when you know it's
-  still running:** re-run the wizard and pick a different candidate from the list
-  next time, or manually edit `GamePath=` in the generated
-  `OriginSteamOverlayLauncher.ini` to point at the correct exe (find it via Task
-  Manager → right-click the real game process while it's running → **Open file
-  location**).
-- **No installed Epic games found:** make sure Epic Games Launcher is installed and
-  at least one game is fully downloaded (not just added to your library).
-- **Steam still shows "Playing" after you've quit:** this usually means OSOL is
-  watching the wrong process — see the first bullet above.
-- Check OSOL's own `OriginSteamOverlayLauncher_Log.txt` (created in the same folder
-  once you first launch the game through Steam) for OSOL's own diagnostic output.
+**The window flashed and closed / I couldn't read an error message**
+Make sure you're running `Run-Setup.bat`, not the `.ps1` directly — the batch file
+keeps the window open with a "Press any key to continue" at the end even if
+something goes wrong. If you're still not seeing it, right-click `Run-Setup.bat` →
+**Edit** and check it wasn't accidentally modified.
+
+**"No installed Epic games found"**
+Epic Games Launcher must actually be installed, and at least one game fully
+downloaded — just adding a game to your library/wishlist isn't enough, since the
+wizard reads local install manifests that only exist once a game is on disk.
+
+**I typed the wrong number by mistake**
+Just close the window (or let it finish) and run `Run-Setup.bat` again from the
+start — nothing from a previous run is left half-configured; each run is independent
+and safe to redo as many times as you like.
+
+**The wizard says "No new processes were detected"**
+This means it didn't see anything new appear after launching the game — usually
+because the game took longer than expected to actually start, Epic Games Launcher
+showed an update/login prompt that needs your attention, or something blocked the
+launch entirely. Try again, and make sure Epic Games Launcher doesn't need you to
+click through anything first.
+
+**Wrong process picked, or OSOL says the game "exited" immediately when you know
+it's still running**
+Two options:
+- Re-run the wizard (`Run-Setup.bat`) and pick a different numbered candidate at
+  step 4 this time.
+- Or manually edit `GamePath=` in the generated `OriginSteamOverlayLauncher.ini`
+  (found in the OSOL folder the wizard told you about) to point at the correct
+  `.exe`. To find it: while the game is running, open Task Manager
+  (`Ctrl+Shift+Esc`) → **Details** tab → find the game's process → right-click →
+  **Open file location** → copy the full path from the address bar and append the
+  `.exe` filename.
+
+**Steam still shows "Playing" long after I've quit the game**
+This is the same underlying issue as above — OSOL is watching the wrong process
+name. Fix it the same way.
+
+**Download of OSOL failed / "Couldn't find a downloadable OSOL release asset"**
+This step needs an internet connection to github.com. If your antivirus or firewall
+is blocking PowerShell from making web requests, temporarily allow it and run the
+wizard again — it always downloads fresh, so there's nothing to clean up first. If
+it still fails, download OSOL manually from its
+[releases page](https://github.com/WombatFromHell/OriginSteamOverlayLauncher/releases)
+and extract it into the folder the wizard told you it would use.
+
+**The game itself won't launch correctly from Steam after setup is done**
+This wizard only handles the *setup*; the actual launching is done by OSOL every
+time you click play. Check `OriginSteamOverlayLauncher_Log.txt`, created in the OSOL
+folder the first time you launch through Steam — it logs exactly what happened at
+each stage and is usually very clear about where things went wrong. OSOL's own
+[wiki](https://github.com/WombatFromHell/OriginSteamOverlayLauncher/wiki) is also a
+good resource for launcher-specific quirks beyond what this wizard automates.
+
+**I want to set up a second game, or redo a game I already set up**
+Just run `Run-Setup.bat` again — pick the (other) game from the list. Each game gets
+its own separate OSOL folder and its own Steam shortcut, so setting up multiple
+games doesn't conflict with each other.
 
 ## Notes / limitations
 

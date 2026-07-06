@@ -1,4 +1,8 @@
 <#
+    Epic Games -> Steam Setup Wizard
+    github.com/theantipopau/epic-games-steam-setup
+    Created by Matt Hurley - matthurley.dev
+
 .SYNOPSIS
     Sets up an installed Epic Games Store title to launch cleanly through Steam
     (as a non-Steam game) via OSOL (OriginSteamOverlayLauncher), including Steam
@@ -18,13 +22,15 @@
       4. Download the latest OSOL release and write out a working .ini for it.
       5. Tell you exactly what to add to Steam as a non-Steam game.
 
-    Run this in a normal PowerShell window (not hidden/via Steam) so you can see
-    the prompts.
+    Run this via Run-Setup.bat (double-click it) so you can see the prompts.
 #>
 
 $ErrorActionPreference = "Stop"
 
-function Write-Step($msg) { Write-Host "`n=== $msg ===" -ForegroundColor Cyan }
+function Write-Step($msg, $stepNum, $totalSteps) {
+    Write-Host ""
+    Write-Host "=== Step $stepNum of $totalSteps`: $msg ===" -ForegroundColor Cyan
+}
 function Write-Info($msg) { Write-Host $msg -ForegroundColor Gray }
 function Write-Ok($msg) { Write-Host $msg -ForegroundColor Green }
 function Write-Warn($msg) { Write-Host $msg -ForegroundColor Yellow }
@@ -44,6 +50,21 @@ function Show-Banner {
     }
     Write-Host $bottom -ForegroundColor $Color
     Write-Host ""
+}
+
+# Loops until the user enters a valid whole number in range, instead of crashing on
+# a typo. Pressing Enter with nothing typed accepts $Default if one is given.
+function Read-MenuChoice {
+    param([string]$Prompt, [int]$Min, [int]$Max, [Nullable[int]]$Default = $null)
+    while ($true) {
+        $raw = Read-Host $Prompt
+        if ([string]::IsNullOrWhiteSpace($raw) -and $Default -ne $null) { return $Default }
+        if ($raw -match '^\s*\d+\s*$') {
+            $n = [int]$raw
+            if ($n -ge $Min -and $n -le $Max) { return $n }
+        }
+        Write-Warn "Please type just a number between $Min and $Max, then press Enter."
+    }
 }
 
 # ---------------------------------------------------------------------------
@@ -69,7 +90,7 @@ function Get-InstalledEpicGames {
                 }
             }
         } catch {
-            Write-Warn "Could not parse manifest: $($_.Name)"
+            Write-Warn "Could not read one manifest file ($($_.Name)) -- skipping it, this is usually harmless."
         }
     }
     return $games
@@ -100,22 +121,26 @@ function Find-EpicGamesLauncherExe {
 # 4. Watch running processes while the game launches, to find the real
 #    long-running process (as opposed to a short-lived bootstrap stub)
 # ---------------------------------------------------------------------------
-function Watch-ForRealGameProcess($installLocation) {
-    Write-Step "Detecting the real game process"
-    Write-Info "About to take a snapshot of currently running processes, then launch the"
-    Write-Info "game. Once it's finished loading and you're at the title/main menu, come"
-    Write-Info "back here and press Enter -- don't close the game yet."
+function Watch-ForRealGameProcess($installLocation, $gameName) {
     Write-Host ""
-    Read-Host "Press Enter to take the baseline snapshot"
+    Write-Host "Here's what's about to happen:" -ForegroundColor White
+    Write-Host "  1. This window will remember everything currently running on your PC."
+    Write-Host "  2. $gameName will then launch automatically -- a new window/game will pop up."
+    Write-Host "  3. Play until you reach the main menu or a loading screen (a minute or two is fine)."
+    Write-Host "  4. Switch back to THIS window (look for 'Epic Games -> Steam Setup Wizard' in your"
+    Write-Host "     taskbar) and press Enter here -- not in the game -- to continue."
+    Write-Host "  You do NOT need to close the game -- just leave it running and come back here."
+    Write-Host ""
+    Read-Host "Press Enter when you're ready to begin (this launches the game)"
 
     $baseline = Get-Process | Select-Object -ExpandProperty Id
-    $seen = @{}  # name -> first seen time
-    $stillRunningAtEnd = @{}
+    $seen = @{}  # process name -> tracking info
 
-    Write-Ok "Baseline captured ($($baseline.Count) processes). Launching the game now via the URI..."
+    Write-Ok "Got it. Launching $gameName now..."
     Start-Process $script:launchUri
-    Write-Info "Now monitoring new processes for up to 3 minutes. Play until you reach the"
-    Write-Info "main menu / a loading screen, THEN come back and press Enter to stop watching."
+    Write-Host ""
+    Write-Info "Watching for up to 3 minutes. Remember: play until you reach a menu, THEN come"
+    Write-Info "back to THIS window and press any key to stop watching."
     Write-Host ""
 
     $deadline = (Get-Date).AddMinutes(3)
@@ -123,7 +148,7 @@ function Watch-ForRealGameProcess($installLocation) {
     $canCheckKeys = $true
     try { [Console]::KeyAvailable | Out-Null } catch { $canCheckKeys = $false }
     if (-not $canCheckKeys) {
-        Write-Warn "Console input isn't interactive here -- will just watch for the full 3 minutes."
+        Write-Warn "Can't detect keypresses in this window -- will just watch for the full 3 minutes automatically."
     }
 
     while ((Get-Date) -lt $deadline -and -not $stopRequested) {
@@ -143,9 +168,6 @@ function Watch-ForRealGameProcess($installLocation) {
             }
         }
 
-        # non-blocking check for a keypress so we can poll processes AND watch for
-        # the user's "stop watching" signal in the same loop, without background jobs
-        # (jobs run in a separate process and can't see this console's input)
         if ($canCheckKeys) {
             $waited = 0
             while ($waited -lt 2000) {
@@ -162,6 +184,9 @@ function Watch-ForRealGameProcess($installLocation) {
         }
     }
 
+    Write-Host ""
+    Write-Ok "Done watching."
+
     # final pass: which of the new process names are STILL running right now
     $currentNames = (Get-Process).ProcessName
     $candidates = $seen.Keys | ForEach-Object {
@@ -174,26 +199,34 @@ function Watch-ForRealGameProcess($installLocation) {
     } | Sort-Object -Property @{Expression = "StillRunning"; Descending = $true }, @{Expression = "RunningTime"; Descending = $true }
 
     if ($candidates.Count -eq 0) {
-        Write-Warn "No new processes were detected. Something may have gone wrong with the launch."
+        Write-Warn "No new processes were detected -- the game may not have actually launched."
+        Write-Warn "You can still continue and enter the game's .exe path manually on the next screen."
         return $null
     }
 
     Write-Host ""
-    Write-Ok "Candidate processes found (most likely first):"
+    Write-Host "New processes that appeared since the game launched (most likely the real"
+    Write-Host "game is listed first):"
+    Write-Host ""
     $i = 1
     foreach ($c in $candidates) {
-        $tag = if ($c.StillRunning) { "still running" } else { "exited" }
-        Write-Host ("  [{0}] {1}.exe  ({2}, alive for ~{3}s)" -f $i, $c.Name, $tag, $c.RunningTime)
+        $tag = if ($c.StillRunning) { "still running now" } else { "already exited" }
+        Write-Host ("  [{0}] {1}.exe  -  {2}, alive for about {3} seconds" -f $i, $c.Name, $tag, $c.RunningTime)
         $i++
     }
     Write-Host ""
-    $choice = Read-Host "Which number is the REAL game (the one that stays running while you actually play)? Usually [1]"
-    if ([string]::IsNullOrWhiteSpace($choice)) { $choice = "1" }
-    $picked = $candidates[[int]$choice - 1]
+    Write-Info "Pick the one that's actually the game you were just playing -- usually the top"
+    Write-Info "one marked 'still running now'. If unsure, just press Enter to accept [1]."
+    Write-Host ""
+    $choice = Read-MenuChoice -Prompt "Which number is the real game?" -Min 1 -Max $candidates.Count -Default 1
+    $picked = $candidates[$choice - 1]
 
     if (-not $picked.Path) {
-        Write-Warn "Couldn't automatically resolve a full path for '$($picked.Name).exe'."
-        $manualPath = Read-Host "Paste the full path to $($picked.Name).exe (find it in Task Manager > right-click > Open file location)"
+        Write-Warn "Couldn't automatically figure out the full file path for '$($picked.Name).exe'."
+        Write-Info "To find it: open Task Manager (Ctrl+Shift+Esc), find '$($picked.Name)' under the"
+        Write-Info "Details tab, right-click it, choose 'Open file location', then copy the path from"
+        Write-Info "the address bar and paste the full path (including the .exe filename) below."
+        $manualPath = Read-Host "Full path to $($picked.Name).exe"
         return $manualPath
     }
     return $picked.Path
@@ -203,20 +236,21 @@ function Watch-ForRealGameProcess($installLocation) {
 # 5. Download and extract the latest OSOL release
 # ---------------------------------------------------------------------------
 function Install-Osol($targetFolder) {
-    Write-Step "Downloading OSOL (OriginSteamOverlayLauncher)"
     if (-not (Test-Path $targetFolder)) {
         New-Item -ItemType Directory -Path $targetFolder -Force | Out-Null
     }
+    Write-Info "Checking github.com for the latest OSOL release..."
     $release = Invoke-RestMethod -Uri "https://api.github.com/repos/WombatFromHell/OriginSteamOverlayLauncher/releases/latest" -Headers @{ "User-Agent" = "PowerShell" }
     $asset = $release.assets | Where-Object { $_.name -like "*.zip" } | Select-Object -First 1
-    if (-not $asset) { throw "Couldn't find a downloadable OSOL release asset." }
+    if (-not $asset) { throw "Couldn't find a downloadable OSOL release asset on GitHub." }
 
     $zipPath = Join-Path $targetFolder "osol_download.zip"
     Write-Info "Downloading $($asset.name)..."
     Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zipPath
+    Write-Info "Extracting..."
     Expand-Archive -Path $zipPath -DestinationPath $targetFolder -Force
     Remove-Item $zipPath -Force
-    Write-Ok "OSOL installed to $targetFolder"
+    Write-Ok "OSOL installed to: $targetFolder"
 }
 
 # ---------------------------------------------------------------------------
@@ -255,12 +289,14 @@ GameProcessPriority=Normal
 ReleaseVersion=1.0.10.1
 "@
     Set-Content -Path $iniPath -Value $content -Encoding UTF8
-    Write-Ok "Wrote config to $iniPath"
+    Write-Ok "Wrote config file: $iniPath"
 }
 
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+$TotalSteps = 6
+
 Show-Banner -Color Magenta -Lines @(
     "EPIC GAMES -> STEAM SETUP WIZARD",
     "",
@@ -271,63 +307,106 @@ Show-Banner -Color Magenta -Lines @(
     "Created by Matt Hurley - matthurley.dev"
 )
 
-Write-Step "Scanning installed Epic Games titles"
+Write-Host "This wizard will ask you a few questions and do the technical setup for you."
+Write-Host "It takes about 3-5 minutes and involves briefly launching your game once."
+Write-Host ""
+Read-Host "Press Enter to begin"
+
+# --- Step 1: pick a game ---------------------------------------------------
+Write-Step "Finding your installed Epic Games titles" 1 $TotalSteps
 $games = Get-InstalledEpicGames
 if ($games.Count -eq 0) {
-    Write-Warn "No installed Epic games found. Make sure Epic Games Launcher is installed and at least one game is downloaded."
+    Write-Warn "No installed Epic games were found."
+    Write-Warn "Make sure Epic Games Launcher is installed and at least one game is fully"
+    Write-Warn "downloaded (not just added to your wishlist/library)."
+    Read-Host "`nPress Enter to close"
     exit 1
 }
 
+Write-Host ""
+Write-Host "Found these installed titles:"
+Write-Host ""
 $i = 1
 foreach ($g in $games) {
     Write-Host ("  [{0}] {1}" -f $i, $g.DisplayName)
     $i++
 }
 Write-Host ""
-$gameChoice = Read-Host "Which game do you want to set up? (number)"
-$game = $games[[int]$gameChoice - 1]
+$gameChoice = Read-MenuChoice -Prompt "Type the number of the game you want to set up, then press Enter" -Min 1 -Max $games.Count
+$game = $games[$gameChoice - 1]
 Write-Ok "Selected: $($game.DisplayName)"
 
+# --- Step 2: locate Epic Games Launcher and make sure it's running ---------
+Write-Step "Preparing Epic Games Launcher" 2 $TotalSteps
 $launcherExe = Find-EpicGamesLauncherExe
 if (-not $launcherExe) {
-    Write-Warn "Couldn't find EpicGamesLauncher.exe in the usual locations."
-    $launcherExe = Read-Host "Paste the full path to EpicGamesLauncher.exe"
+    Write-Warn "Couldn't find EpicGamesLauncher.exe in the usual install location."
+    $launcherExe = Read-Host "Paste the full path to EpicGamesLauncher.exe and press Enter"
 }
 
 $script:launchUri = New-EpicLauncherUri $game
-Write-Info "Launch URI: $($script:launchUri)"
 
-# make sure Epic Games Launcher is running before we try to fire the URI
 if (-not (Get-Process -Name "EpicGamesLauncher" -ErrorAction SilentlyContinue)) {
-    Write-Step "Starting Epic Games Launcher"
+    Write-Info "Epic Games Launcher isn't running yet -- starting it now..."
     Start-Process $launcherExe
-    Write-Info "Waiting for it to fully load and for you to be logged in..."
+    Write-Host ""
+    Write-Host "A new window should appear. Once it's fully loaded and you're logged in"
+    Write-Host "(you should see your library of games), come back here."
+    Write-Host ""
     Read-Host "Press Enter once Epic Games Launcher is open and you're logged in"
+} else {
+    Write-Ok "Epic Games Launcher is already running -- good."
 }
 
-$gamePath = Watch-ForRealGameProcess $game.InstallLocation
+# --- Step 3: launch the game once and detect the real process --------------
+Write-Step "Identifying the real game process" 3 $TotalSteps
+$gamePath = Watch-ForRealGameProcess $game.InstallLocation $game.DisplayName
 if (-not $gamePath) {
-    Write-Warn "Couldn't determine the game's real process automatically."
-    $gamePath = Read-Host "Paste the full path to the game's real .exe manually"
+    Write-Host ""
+    Write-Info "To find the game's .exe manually: open Task Manager (Ctrl+Shift+Esc), find the"
+    Write-Info "game under the Details tab while it's running, right-click it, choose 'Open file"
+    Write-Info "location', then copy the full path (including the .exe filename)."
+    $gamePath = Read-Host "Paste the full path to the game's .exe"
 }
-Write-Ok "Using game process: $gamePath"
+Write-Ok "Will use this as the game's process: $gamePath"
 
+# --- Step 4: choose install folder and install OSOL -------------------------
+Write-Step "Installing OSOL" 4 $TotalSteps
 Write-Host ""
-$defaultFolder = "C:\OSOL\$($game.DisplayName -replace '[^a-zA-Z0-9 ]','')"
-$osolFolder = Read-Host "Where should OSOL be installed for this game? (default: $defaultFolder)"
+$safeName = ($game.DisplayName -replace '[^a-zA-Z0-9 ]', '').Trim()
+$defaultFolder = "C:\OSOL\$safeName"
+Write-Host "OSOL (the tool that actually launches the game through Steam) needs its own"
+Write-Host "folder -- NOT inside the game's own install folder (some anti-cheat software"
+Write-Host "flags extra programs sitting next to the game)."
+Write-Host ""
+Write-Host "Suggested folder: $defaultFolder"
+$osolFolder = Read-Host "Press Enter to use that, or type a different folder path"
 if ([string]::IsNullOrWhiteSpace($osolFolder)) { $osolFolder = $defaultFolder }
 
 Install-Osol $osolFolder
+
+# --- Step 5: write the config -----------------------------------------------
+Write-Step "Writing configuration" 5 $TotalSteps
 Write-OsolIni $osolFolder $launcherExe $gamePath $script:launchUri
 
-Write-Step "Done!"
-Write-Ok "OSOL is set up at: $osolFolder"
+# --- Step 6: final instructions ---------------------------------------------
+Write-Step "All done -- one manual step left in Steam" 6 $TotalSteps
+
+Show-Banner -Color Green -Lines @(
+    "FINAL STEP (do this in Steam):",
+    "",
+    "1. Steam Library -> Add a Non-Steam Game",
+    "2. Browse to:",
+    "   $osolFolder\OriginSteamOverlayLauncher.exe",
+    "3. Rename the new shortcut to: $($game.DisplayName)",
+    "4. Launch it from Steam, Big Picture, or Steam Link"
+)
+
+Write-Warn "Reminder: keep OSOL in the folder above -- don't move it into the game's own"
+Write-Warn "install folder."
 Write-Host ""
-Write-Host "Last step (manual, in Steam):" -ForegroundColor Cyan
-Write-Host "  1. Add a Non-Steam Game -> browse to:"
-Write-Host "     $osolFolder\OriginSteamOverlayLauncher.exe" -ForegroundColor White
-Write-Host "  2. Rename the shortcut to '$($game.DisplayName)'"
-Write-Host "  3. Launch it from Steam / Big Picture / Steam Link"
+Write-Info "If the game doesn't launch correctly the first time from Steam, check"
+Write-Info "'OriginSteamOverlayLauncher_Log.txt' in that same folder -- it records exactly"
+Write-Info "what happened and usually makes the problem obvious."
 Write-Host ""
-Write-Warn "IMPORTANT: Do not put OSOL inside the game's own install folder -- anti-cheat"
-Write-Warn "software can flag it. The folder above was chosen deliberately outside it."
+Read-Host "Press Enter to close this window"
