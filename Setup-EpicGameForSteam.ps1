@@ -29,6 +29,23 @@ function Write-Info($msg) { Write-Host $msg -ForegroundColor Gray }
 function Write-Ok($msg) { Write-Host $msg -ForegroundColor Green }
 function Write-Warn($msg) { Write-Host $msg -ForegroundColor Yellow }
 
+function Show-Banner {
+    param([string[]]$Lines, [string]$Color = "Cyan")
+    $width = (($Lines | Measure-Object -Property Length -Maximum).Maximum) + 4
+    $top = "$([char]0x2554)" + ("$([char]0x2550)" * ($width - 2)) + "$([char]0x2557)"
+    $bottom = "$([char]0x255A)" + ("$([char]0x2550)" * ($width - 2)) + "$([char]0x255D)"
+    Write-Host ""
+    Write-Host $top -ForegroundColor $Color
+    foreach ($line in $Lines) {
+        $pad = $width - 2 - $line.Length
+        $left = [Math]::Floor($pad / 2)
+        $right = $pad - $left
+        Write-Host ("$([char]0x2551)" + (" " * $left) + $line + (" " * $right) + "$([char]0x2551)") -ForegroundColor $Color
+    }
+    Write-Host $bottom -ForegroundColor $Color
+    Write-Host ""
+}
+
 # ---------------------------------------------------------------------------
 # 1. Find installed Epic games from local manifests
 # ---------------------------------------------------------------------------
@@ -244,8 +261,15 @@ ReleaseVersion=1.0.10.1
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
-Write-Host "Epic Games -> Steam Setup Wizard" -ForegroundColor Magenta
-Write-Host "Sets up an installed Epic Games Store title to launch correctly from Steam." -ForegroundColor Magenta
+Show-Banner -Color Magenta -Lines @(
+    "EPIC GAMES -> STEAM SETUP WIZARD",
+    "",
+    "Sets up any installed Epic Games title to launch",
+    "correctly from Steam, with working Steam Input/overlay",
+    "",
+    "github.com/theantipopau/epic-games-steam-setup",
+    "Created by Matt Hurley - matthurley.dev"
+)
 
 Write-Step "Scanning installed Epic Games titles"
 $games = Get-InstalledEpicGames

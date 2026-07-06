@@ -4,6 +4,7 @@
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg">
   <img alt="PowerShell" src="https://img.shields.io/badge/PowerShell-5.1%2B-5391FE?logo=powershell&logoColor=white">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white">
+  <a href="https://matthurley.dev"><img alt="Created by Matt Hurley" src="https://img.shields.io/badge/created%20by-Matt%20Hurley-informational"></a>
 </p>
 
 <p align="center">
@@ -135,6 +136,8 @@ top of the list — which is exactly what you want OSOL to monitor instead of th
 Depends entirely on [OSOL (OriginSteamOverlayLauncher)](https://github.com/WombatFromHell/OriginSteamOverlayLauncher)
 by WombatFromHell for the actual launching/monitoring — this wizard just automates
 the setup work around it.
+
+Created by [Matt Hurley](https://matthurley.dev).
 
 ## Contributing
 
