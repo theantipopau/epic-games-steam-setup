@@ -61,16 +61,13 @@ titles with similar anti-cheat/bootstrap setups.
 1. Click the green **Code** button near the top of this page → **Download ZIP** (or
    grab the zip from the [Releases page](../../releases) for a fixed, tested version).
 2. Extract it anywhere, e.g. your Desktop.
-3. Right-click `Setup-EpicGameForSteam.ps1` → **Run with PowerShell**.
+3. Double-click **`Run-Setup.bat`** (not the `.ps1` file directly — double-clicking a
+   `.ps1` just opens it as text in Windows; the `.bat` file runs it properly and
+   keeps the window open so you can read everything, including any errors).
    - If Windows shows a blue "Windows protected your PC" warning, click **More
      info** → **Run anyway** — this is normal for any script downloaded from the
-     internet that isn't signed with a paid certificate.
-   - If it says running scripts is disabled on this system, open PowerShell as
-     Administrator once and run:
-     ```
-     Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
-     ```
-     then try again.
+     internet that isn't signed with a paid certificate. You do **not** need to
+     change any Windows settings beyond this.
 4. Follow the on-screen prompts:
    - Pick which installed Epic game to set up from the numbered list.
    - It'll open Epic Games Launcher if it isn't already running — make sure you're
